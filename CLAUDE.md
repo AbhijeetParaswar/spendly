@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Spendly: a Flask expense tracker (SQLite, Jinja2, plain CSS/JS, no build step), built step by step as a course project. All money is in Indian rupees (INR, ₹), never USD: use ₹ in UI text, seed data, tests and examples.
+
+## Commands
+
+The venv uses `venv/bin/`, not `venv/Scripts/` (MinGW Python on Windows). Activation does not persist between tool calls, so call the venv interpreter directly:
+
+```bash
+venv/bin/python -m pip install -r requirements.txt
+venv/bin/python app.py                                      # http://127.0.0.1:5001, debug + auto-reload
+venv/bin/python -m pytest                                   # all tests
+venv/bin/python -m pytest tests/test_file.py::test_name     # single test
+```
+
+No linter or formatter is configured. No tests exist yet. `pytest-flask` is installed, so new tests need an `app` fixture (e.g. in `tests/conftest.py`) to use its `client` fixture. Running pytest as `python -m pytest` puts the project root on the import path.
+
+## Architecture
+
+- `app.py` holds the app object and every route (no blueprints).
+- Routes under the "Placeholder routes" banner return "coming in Step N" strings. These and `database/db.py` are course exercises: implement only the step that was asked for.
+- `database/db.py` is a stub. Its comments define the contract: `get_db()` (SQLite connection with `row_factory` and foreign keys enabled), `init_db()` (`CREATE TABLE IF NOT EXISTS`), `seed_db()` (development sample data). The database file is `expense_tracker.db` (gitignored).
+- The register and login forms already `POST` to `/register` and `/login` and display an `error` template variable, but both routes only accept `GET`, so submitting returns 405. No `SECRET_KEY` is set yet, which sessions will require.
+- `templates/privacy.html` and `terms.html` make promises that features must keep: hashed passwords, deletion of account and expense data on request, no third-party sharing of expense data.
+
+## Frontend conventions
+
+- Every page extends `templates/base.html` (blocks: `title`, `head`, `content`, `scripts`).
+- `static/css/style.css` is global and defines the design tokens (colours, fonts, radii) as CSS variables in `:root`. Page-specific styles go in their own file loaded through the `head` block, as `landing.html` does with `landing.css`.
+- The landing hero uses the `home-*` classes in `landing.css`. The older `.hero*` and `.mock-*` rules in `style.css` are mostly leftovers, but `.hero-badge` is still used by the legal pages.
+- Page-specific JavaScript currently lives inline in the `scripts` block (see the video modal in `landing.html`); `static/js/main.js` is empty. The video ID there is a placeholder.
+
+## Git
+
+Commit subjects are prefixed with the area, e.g. `landing: add privacy policy page and route`.
+
+## Project memory
+
+@MEMORY.md
