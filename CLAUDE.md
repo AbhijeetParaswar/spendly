@@ -22,8 +22,8 @@ No linter or formatter is configured. No tests exist yet. `pytest-flask` is inst
 ## Architecture
 
 - `app.py` holds the app object and every route (no blueprints).
-- Routes under the "Placeholder routes" banner return "coming in Step N" strings. These and `database/db.py` are course exercises: implement only the step that was asked for.
-- `database/db.py` is a stub. Its comments define the contract: `get_db()` (SQLite connection with `row_factory` and foreign keys enabled), `init_db()` (`CREATE TABLE IF NOT EXISTS`), `seed_db()` (development sample data). The database file is `expense_tracker.db` (gitignored).
+- Routes under the "Placeholder routes" banner return "coming in Step N" strings. These are course exercises: implement only the step that was asked for. Step specs live in `.claude/specs/`.
+- `database/db.py` is the whole data layer (raw `sqlite3`, no ORM, parameterized queries only): `users` and `expenses` tables in `expense_tracker.db` (gitignored). `app.py` runs `init_db()` and `seed_db()` at import, so importing `app` creates and seeds the real database. `get_db()` returns a new connection that the caller must close; `with conn:` commits but does not close. Demo login: `demo@spendly.com` / `demo123`.
 - The register and login forms already `POST` to `/register` and `/login` and display an `error` template variable, but both routes only accept `GET`, so submitting returns 405. No `SECRET_KEY` is set yet, which sessions will require.
 - `templates/privacy.html` and `terms.html` make promises that features must keep: hashed passwords, deletion of account and expense data on request, no third-party sharing of expense data.
 
