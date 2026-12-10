@@ -1,8 +1,13 @@
-from flask import Flask, render_template
+import os
+import sqlite3
 
-from database.db import get_db, init_db, seed_db
+from flask import Flask, flash, redirect, render_template, request, url_for
+
+from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
 
 app = Flask(__name__)
+# The fallback key is for local development only; set SECRET_KEY in production.
+app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
 
 with app.app_context():
     init_db()
@@ -18,9 +23,41 @@ def landing():
     return render_template("landing.html")
 
 
-@app.route("/register")
+DUPLICATE_EMAIL = "An account with this email already exists."
+
+
+@app.route("/register", methods=["GET", "POST"])
 def register():
-    return render_template("register.html")
+    if request.method == "GET":
+        return render_template("register.html")
+
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("password", "")
+
+    def error(message):
+        # Echo name and email back, never the password.
+        return render_template(
+            "register.html", error=message, name=name, email=email
+        ), 400
+
+    if not name:
+        return error("Please enter your name.")
+    if not email or "@" not in email:
+        return error("Please enter a valid email address.")
+    if len(password) < 8:
+        return error("Password must be at least 8 characters.")
+    if get_user_by_email(email) is not None:
+        return error(DUPLICATE_EMAIL)
+
+    try:
+        create_user(name, email, password)
+    except sqlite3.IntegrityError:
+        # Another sign-up took this email between the check and the insert.
+        return error(DUPLICATE_EMAIL)
+
+    flash("Account created. Please sign in.", "success")
+    return redirect(url_for("login"))
 
 
 @app.route("/login")
