@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Profile · Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="profile-page">
+
+    <header class="profile-header">
+        <p class="profile-eyebrow">Profile</p>
+        <h1 class="profile-title">Your spending at a glance</h1>
+    </header>
+
+    <div class="profile-top">
+        <article class="profile-card profile-user">
+            <div class="profile-avatar" aria-hidden="true">{{ user.initials }}</div>
+            <div class="profile-user-info">
+                <h2 class="profile-name">{{ user.name }}</h2>
+                <p class="profile-email">{{ user.email }}</p>
+                <p class="profile-meta">
+                    <i data-lucide="calendar" aria-hidden="true"></i>
+                    Member since {{ user.member_since }}
+                </p>
+            </div>
+        </article>
+
+        <div class="profile-stats">
+            <article class="profile-card stat-tile">
+                <span class="stat-icon"><i data-lucide="wallet" aria-hidden="true"></i></span>
+                <p class="stat-label">Total spent</p>
+                <p class="stat-value">{{ stats.total_spent|inr }}</p>
+            </article>
+            <article class="profile-card stat-tile">
+                <span class="stat-icon"><i data-lucide="receipt" aria-hidden="true"></i></span>
+                <p class="stat-label">Transactions</p>
+                <p class="stat-value">{{ stats.transaction_count }}</p>
+            </article>
+            <article class="profile-card stat-tile">
+                <span class="stat-icon"><i data-lucide="tag" aria-hidden="true"></i></span>
+                <p class="stat-label">Top category</p>
+                <p class="stat-value">{{ stats.top_category }}</p>
+                <p class="stat-sub">{{ stats.top_category_amount|inr }}</p>
+            </article>
+        </div>
+    </div>
+
+    <div class="profile-main">
+        <article class="profile-card">
+            <h2 class="profile-section-title">
+                <i data-lucide="list" aria-hidden="true"></i>
+                Recent transactions
+            </h2>
+            {% if transactions %}
+            <div class="table-scroll">
+                <table class="tx-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Category</th>
+                            <th scope="col" class="num">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in transactions %}
+                        <tr>
+                            <td class="tx-date">{{ t.date }}</td>
+                            <td>{{ t.description }}</td>
+                            <td><span class="badge badge-{{ t.category|lower }}">{{ t.category }}</span></td>
+                            <td class="num">{{ t.amount|inr }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="profile-empty">No expenses yet.</p>
+            {% endif %}
+        </article>
+
+        <article class="profile-card">
+            <h2 class="profile-section-title">
+                <i data-lucide="pie-chart" aria-hidden="true"></i>
+                Spending by category
+            </h2>
+            {% if categories %}
+            <ul class="cat-list">
+                {% for c in categories %}
+                <li class="cat-row">
+                    <div class="cat-row-head">
+                        <span class="badge badge-{{ c.name|lower }}">{{ c.name }}</span>
+                        <span class="cat-figures">
+                            <span class="cat-amount">{{ c.amount|inr }}</span>
+                            <span class="cat-percent">{{ c.percent }}%</span>
+                        </span>
+                    </div>
+                    <progress class="cat-bar" value="{{ c.percent }}" max="100"
+                              aria-label="{{ c.name }}: {{ c.percent }}% of spending">{{ c.percent }}%</progress>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="profile-empty">No expenses yet.</p>
+            {% endif %}
+        </article>
+    </div>
+
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/lucide@1.91.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+{% endblock %}
