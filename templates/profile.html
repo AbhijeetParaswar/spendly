@@ -80,10 +80,13 @@
 
     <div class="profile-main">
         <article class="profile-card">
-            <h2 class="profile-section-title">
-                <i data-lucide="list" aria-hidden="true"></i>
-                Recent transactions
-            </h2>
+            <div class="profile-section-head">
+                <h2 class="profile-section-title">
+                    <i data-lucide="list" aria-hidden="true"></i>
+                    Recent transactions
+                </h2>
+                <a class="btn-primary profile-add-btn" href="{{ url_for('add_expense') }}">Add Expense</a>
+            </div>
             {% if transactions %}
             <div class="table-scroll">
                 <table class="tx-table">
