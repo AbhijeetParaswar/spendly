@@ -17,14 +17,14 @@ venv/bin/python -m pytest                                   # all tests
 venv/bin/python -m pytest tests/test_file.py::test_name     # single test
 ```
 
-No linter or formatter is configured. No tests exist yet. `pytest-flask` is installed, so new tests need an `app` fixture (e.g. in `tests/conftest.py`) to use its `client` fixture. Running pytest as `python -m pytest` puts the project root on the import path.
+No linter or formatter is configured. Tests live in `tests/`. The `app` fixture in `tests/conftest.py` points `database.db.DB_PATH` at a fresh seeded database in a temp folder before importing `app`, so tests never touch `expense_tracker.db`; `pytest-flask` builds its `client` fixture from it. Running pytest as `python -m pytest` puts the project root on the import path.
 
 ## Architecture
 
 - `app.py` holds the app object and every route (no blueprints).
 - Routes under the "Placeholder routes" banner return "coming in Step N" strings. These are course exercises: implement only the step that was asked for. Step specs live in `.claude/specs/`.
-- `database/db.py` is the whole data layer (raw `sqlite3`, no ORM, parameterized queries only): `users` and `expenses` tables in `expense_tracker.db` (gitignored). `app.py` runs `init_db()` and `seed_db()` at import, so importing `app` creates and seeds the real database. `get_db()` returns a new connection that the caller must close; `with conn:` commits but does not close. Demo login: `demo@spendly.com` / `demo123`.
-- The register and login forms already `POST` to `/register` and `/login` and display an `error` template variable, but both routes only accept `GET`, so submitting returns 405. No `SECRET_KEY` is set yet, which sessions will require.
+- The data layer is raw `sqlite3` (no ORM, parameterized queries only), and `app.py` holds no SQL. `database/db.py` has the schema, seeding, `get_db()` and the user lookups and inserts for auth; `database/queries.py` has the read-only queries behind the profile page, each filtered by `user_id`. Tables: `users` and `expenses` in `expense_tracker.db` (gitignored). `app.py` runs `init_db()` and `seed_db()` at import, so importing `app` creates and seeds the real database. `get_db()` returns a new connection that the caller must close; `with conn:` commits but does not close. Demo login: `demo@spendly.com` / `demo123`.
+- Auth uses Flask's signed session, which stores only `user_id` and `user_name`. `app.secret_key` comes from the `SECRET_KEY` environment variable and falls back to a development-only key. `/profile` redirects to `/login` when no one is signed in, or when the session's user no longer exists.
 - `templates/privacy.html` and `terms.html` make promises that features must keep: hashed passwords, deletion of account and expense data on request, no third-party sharing of expense data.
 
 ## Frontend conventions
