@@ -1,5 +1,7 @@
+import calendar
 import os
 import sqlite3
+from datetime import date, datetime
 
 from flask import (
     Flask,
@@ -129,6 +131,39 @@ def _initials(name):
     return "".join(letters).upper() or "?"
 
 
+def _parse_date(value):
+    """Return a date for a strict 'YYYY-MM-DD' string, or None if missing or malformed."""
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+    # strptime also accepts unpadded values such as '2024-1-5'; reject those.
+    return parsed if parsed.isoformat() == value else None
+
+
+def _months_ago(today, months):
+    """The same day `months` months earlier, clamped to that month's last day."""
+    total = today.year * 12 + (today.month - 1) - months
+    year, month = divmod(total, 12)
+    month += 1
+    day = min(today.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def _date_presets(today):
+    """Quick-select ranges for the profile filter, as ISO strings (None = no bound)."""
+    end = today.isoformat()
+    return [
+        {"key": "this-month", "label": "This Month",
+         "date_from": today.replace(day=1).isoformat(), "date_to": end},
+        {"key": "last-3-months", "label": "Last 3 Months",
+         "date_from": _months_ago(today, 3).isoformat(), "date_to": end},
+        {"key": "last-6-months", "label": "Last 6 Months",
+         "date_from": _months_ago(today, 6).isoformat(), "date_to": end},
+        {"key": "all-time", "label": "All Time", "date_from": None, "date_to": None},
+    ]
+
+
 @app.route("/profile")
 def profile():
     user_id = session.get("user_id")
@@ -142,16 +177,40 @@ def profile():
         return redirect(url_for("login"))
     user["initials"] = _initials(user["name"])
 
-    stats = get_summary_stats(user_id)
-    categories = get_category_breakdown(user_id)
+    # Filter only when both dates are valid; anything else shows all time.
+    start = _parse_date(request.args.get("date_from"))
+    end = _parse_date(request.args.get("date_to"))
+    if start is None or end is None:
+        start = end = None
+    elif start > end:
+        flash("Start date must be before end date.", "error")
+        start = end = None
+    date_from = start.isoformat() if start else None
+    date_to = end.isoformat() if end else None
+
+    presets = _date_presets(date.today())
+    active_preset = next(
+        (p["key"] for p in presets
+         if (p["date_from"], p["date_to"]) == (date_from, date_to)),
+        None,  # a custom range
+    )
+
+    stats = get_summary_stats(user_id, date_from, date_to)
+    categories = get_category_breakdown(user_id, date_from, date_to)
     stats["top_category_amount"] = categories[0]["amount"] if categories else None
 
     return render_template(
         "profile.html",
         user=user,
         stats=stats,
-        transactions=get_recent_transactions(user_id),
+        transactions=get_recent_transactions(
+            user_id, date_from=date_from, date_to=date_to
+        ),
         categories=categories,
+        date_from=date_from,
+        date_to=date_to,
+        presets=presets,
+        active_preset=active_preset,
     )
 
 
