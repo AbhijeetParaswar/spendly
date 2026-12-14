@@ -13,6 +13,12 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.queries import (
+    get_category_breakdown,
+    get_recent_transactions,
+    get_summary_stats,
+    get_user_by_id,
+)
 
 app = Flask(__name__)
 # The fallback key is for local development only; set SECRET_KEY in production.
@@ -117,56 +123,35 @@ def inr(value):
     return f"₹{value:,.2f}"
 
 
-# Hardcoded profile data for the Step 4 design. It mirrors the demo seed
-# in database/db.py; Step 5 replaces it with real queries.
-PROFILE_USER = {
-    "name": "Demo User",
-    "email": "demo@spendly.com",
-    "initials": "DU",
-    "member_since": "December 2026",
-}
-
-PROFILE_STATS = {
-    "total_spent": 6359.00,
-    "transaction_count": 8,
-    "top_category": "Shopping",
-    "top_category_amount": 2199.00,
-}
-
-# Newest first.
-PROFILE_TRANSACTIONS = [
-    {"date": "13 Dec 2026", "description": "Lunch", "category": "Food", "amount": 260.00},
-    {"date": "11 Dec 2026", "description": "Gift", "category": "Other", "amount": 300.00},
-    {"date": "09 Dec 2026", "description": "Shoes", "category": "Shopping", "amount": 2199.00},
-    {"date": "07 Dec 2026", "description": "Movie tickets", "category": "Entertainment", "amount": 500.00},
-    {"date": "06 Dec 2026", "description": "Pharmacy", "category": "Health", "amount": 620.00},
-    {"date": "04 Dec 2026", "description": "Electricity bill", "category": "Bills", "amount": 1850.00},
-    {"date": "02 Dec 2026", "description": "Auto fare", "category": "Transport", "amount": 180.00},
-    {"date": "01 Dec 2026", "description": "Groceries", "category": "Food", "amount": 450.00},
-]
-
-# Largest first; percent is the share of total_spent, to 1 decimal place.
-PROFILE_CATEGORIES = [
-    {"name": "Shopping", "amount": 2199.00, "percent": 34.6},
-    {"name": "Bills", "amount": 1850.00, "percent": 29.1},
-    {"name": "Food", "amount": 710.00, "percent": 11.2},
-    {"name": "Health", "amount": 620.00, "percent": 9.7},
-    {"name": "Entertainment", "amount": 500.00, "percent": 7.9},
-    {"name": "Other", "amount": 300.00, "percent": 4.7},
-    {"name": "Transport", "amount": 180.00, "percent": 2.8},
-]
+def _initials(name):
+    """First letter of up to two words, upper-cased: "Demo User" -> "DU"."""
+    letters = [word[0] for word in (name or "").split()[:2]]
+    return "".join(letters).upper() or "?"
 
 
 @app.route("/profile")
 def profile():
-    if not session.get("user_id"):
+    user_id = session.get("user_id")
+    if not user_id:
         return redirect(url_for("login"))
+
+    user = get_user_by_id(user_id)
+    if user is None:
+        # The account no longer exists (deleted, or the database was recreated).
+        session.clear()
+        return redirect(url_for("login"))
+    user["initials"] = _initials(user["name"])
+
+    stats = get_summary_stats(user_id)
+    categories = get_category_breakdown(user_id)
+    stats["top_category_amount"] = categories[0]["amount"] if categories else None
+
     return render_template(
         "profile.html",
-        user=PROFILE_USER,
-        stats=PROFILE_STATS,
-        transactions=PROFILE_TRANSACTIONS,
-        categories=PROFILE_CATEGORIES,
+        user=user,
+        stats=stats,
+        transactions=get_recent_transactions(user_id),
+        categories=categories,
     )
 
 

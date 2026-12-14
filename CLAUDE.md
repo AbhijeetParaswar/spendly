@@ -17,7 +17,7 @@ venv/bin/python -m pytest                                   # all tests
 venv/bin/python -m pytest tests/test_file.py::test_name     # single test
 ```
 
-No linter or formatter is configured. No tests exist yet. `pytest-flask` is installed, so new tests need an `app` fixture (e.g. in `tests/conftest.py`) to use its `client` fixture. Running pytest as `python -m pytest` puts the project root on the import path.
+No linter or formatter is configured. Tests live in `tests/`. The `app` fixture in `tests/conftest.py` points `database.db.DB_PATH` at a fresh seeded database in a temp folder before importing `app`, so tests never touch `expense_tracker.db`; `pytest-flask` builds its `client` fixture from it. Running pytest as `python -m pytest` puts the project root on the import path.
 
 ## Architecture
 

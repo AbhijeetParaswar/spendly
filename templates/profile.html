@@ -42,7 +42,9 @@
                 <span class="stat-icon"><i data-lucide="tag" aria-hidden="true"></i></span>
                 <p class="stat-label">Top category</p>
                 <p class="stat-value">{{ stats.top_category }}</p>
+                {% if stats.top_category_amount is not none %}
                 <p class="stat-sub">{{ stats.top_category_amount|inr }}</p>
+                {% endif %}
             </article>
         </div>
     </div>
@@ -94,11 +96,11 @@
                         <span class="badge badge-{{ c.name|lower }}">{{ c.name }}</span>
                         <span class="cat-figures">
                             <span class="cat-amount">{{ c.amount|inr }}</span>
-                            <span class="cat-percent">{{ c.percent }}%</span>
+                            <span class="cat-percent">{{ c.pct }}%</span>
                         </span>
                     </div>
-                    <progress class="cat-bar" value="{{ c.percent }}" max="100"
-                              aria-label="{{ c.name }}: {{ c.percent }}% of spending">{{ c.percent }}%</progress>
+                    <progress class="cat-bar" value="{{ c.pct }}" max="100"
+                              aria-label="{{ c.name }}: {{ c.pct }}% of spending">{{ c.pct }}%</progress>
                 </li>
                 {% endfor %}
             </ul>
