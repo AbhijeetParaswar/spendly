@@ -50,6 +50,21 @@
     margin-bottom: 16px;
 }
 
+.profile-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.profile-section-head .profile-section-title { margin-bottom: 0; }
+
+.profile-add-btn {
+    padding: 0.45rem 1rem;
+    font-size: 0.85rem;
+}
+
 .profile-section-title svg {
     width: 20px;
     height: 20px;

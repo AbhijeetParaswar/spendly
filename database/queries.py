@@ -1,4 +1,4 @@
-"""Read-only query helpers for the profile page. No Flask imports."""
+"""Expense query helpers: the profile page reads and the expense insert. No Flask imports."""
 
 from datetime import datetime
 
@@ -133,3 +133,20 @@ def get_category_breakdown(user_id, date_from=None, date_to=None):
     ]
     breakdown[0]["pct"] += 100 - sum(item["pct"] for item in breakdown)
     return breakdown
+
+
+def insert_expense(user_id, amount, category, date, description):
+    """Insert one expense for this user and return its id.
+
+    `date` is an ISO 'YYYY-MM-DD' string; `description` may be None.
+    """
+    conn = get_db()
+    try:
+        with conn:
+            return conn.execute(
+                "INSERT INTO expenses (user_id, amount, category, date, description) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (user_id, amount, category, date, description),
+            ).lastrowid
+    finally:
+        conn.close()

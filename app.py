@@ -1,4 +1,5 @@
 import calendar
+import math
 import os
 import sqlite3
 from datetime import date, datetime
@@ -20,6 +21,7 @@ from database.queries import (
     get_recent_transactions,
     get_summary_stats,
     get_user_by_id,
+    insert_expense,
 )
 
 app = Flask(__name__)
@@ -214,6 +216,77 @@ def profile():
     )
 
 
+@app.route("/analytics")
+def analytics():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    if get_user_by_id(user_id) is None:
+        # The account no longer exists (deleted, or the database was recreated).
+        session.clear()
+        return redirect(url_for("login"))
+    return render_template("analytics.html")
+
+
+CATEGORIES = [
+    "Food", "Transport", "Bills", "Health", "Entertainment", "Shopping", "Other",
+]
+DESCRIPTION_MAX = 200
+
+
+@app.route("/expenses/add", methods=["GET", "POST"])
+def add_expense():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    if get_user_by_id(user_id) is None:
+        # The account no longer exists (deleted, or the database was recreated).
+        session.clear()
+        return redirect(url_for("login"))
+
+    if request.method == "GET":
+        return render_template(
+            "add_expense.html",
+            categories=CATEGORIES,
+            date=date.today().isoformat(),
+        )
+
+    amount_raw = request.form.get("amount", "").strip()
+    category = request.form.get("category", "").strip()
+    date_raw = request.form.get("date", "").strip()
+    description = request.form.get("description", "").strip()
+
+    def error(message):
+        # Re-render the form with what the user typed.
+        return render_template(
+            "add_expense.html",
+            categories=CATEGORIES,
+            error=message,
+            amount=amount_raw,
+            category=category,
+            date=date_raw,
+            description=description,
+        )
+
+    try:
+        amount = float(amount_raw)
+    except ValueError:
+        return error("Please enter the amount as a number, e.g. 250.50.")
+    # isfinite rejects "inf"; "nan" fails the > 0 test.
+    if not math.isfinite(amount) or not amount > 0:
+        return error("Amount must be greater than ₹0.")
+    if category not in CATEGORIES:
+        return error("Please choose a category from the list.")
+    if _parse_date(date_raw) is None:
+        return error("Please enter a valid date.")
+    if len(description) > DESCRIPTION_MAX:
+        return error(f"Description must be {DESCRIPTION_MAX} characters or fewer.")
+
+    insert_expense(user_id, round(amount, 2), category, date_raw, description or None)
+    flash("Expense added.", "success")
+    return redirect(url_for("profile"))
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -227,11 +300,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
-def add_expense():
-    return "Add expense — coming in Step 7"
-
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):
