@@ -17,6 +17,7 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.queries import delete_expense as remove_expense
 from database.queries import (
     get_category_breakdown,
     get_expense_by_id,
@@ -346,6 +347,25 @@ def edit_expense(id):
     return redirect(url_for("profile"))
 
 
+@app.route("/expenses/<int:id>/delete", methods=["POST"])
+def delete_expense(id):
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    if get_user_by_id(user_id) is None:
+        # The account no longer exists (deleted, or the database was recreated).
+        session.clear()
+        return redirect(url_for("login"))
+
+    # Scoped to this user: someone else's expense looks the same as a missing one.
+    if get_expense_by_id(id, user_id) is None:
+        abort(404)
+
+    remove_expense(id, user_id)
+    flash("Expense deleted.", "success")
+    return redirect(url_for("profile"))
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -354,15 +374,6 @@ def terms():
 @app.route("/privacy")
 def privacy():
     return render_template("privacy.html")
-
-
-# ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
-# ------------------------------------------------------------------ #
-
-@app.route("/expenses/<int:id>/delete")
-def delete_expense(id):
-    return "Delete expense — coming in Step 9"
 
 
 if __name__ == "__main__":
