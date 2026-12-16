@@ -241,6 +241,20 @@
     font-weight: 500;
 }
 
+.tx-table .tx-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tx-edit {
+    color: var(--accent);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.tx-edit:hover,
+.tx-edit:focus-visible { text-decoration: underline; }
+
 /* Category badges */
 
 .badge {
