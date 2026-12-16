@@ -1,4 +1,7 @@
-"""Expense query helpers: the profile page reads and the expense insert. No Flask imports."""
+"""Expense query helpers: the profile page reads, and expense insert, lookup and update.
+
+Every expense query is scoped to a user_id. No Flask imports.
+"""
 
 from datetime import datetime
 
@@ -84,7 +87,7 @@ def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
     conn = get_db()
     try:
         rows = conn.execute(
-            "SELECT date, description, category, amount FROM expenses "
+            "SELECT id, date, description, category, amount FROM expenses "
             "WHERE user_id = ?" + clause + " ORDER BY date DESC, id DESC LIMIT ?",
             (user_id, *params, limit),
         ).fetchall()
@@ -92,6 +95,7 @@ def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
         conn.close()
     return [
         {
+            "id": row["id"],
             "date": _day_month_year(row["date"]),
             "description": row["description"] or "—",
             "category": row["category"],
@@ -148,5 +152,42 @@ def insert_expense(user_id, amount, category, date, description):
                 "VALUES (?, ?, ?, ?, ?)",
                 (user_id, amount, category, date, description),
             ).lastrowid
+    finally:
+        conn.close()
+
+
+def get_expense_by_id(expense_id, user_id):
+    """Return {id, amount, category, date, description} for this user's expense, or None.
+
+    Returns None both when the id does not exist and when it belongs to
+    another user. `date` is the raw ISO string; `description` may be None.
+    """
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses "
+            "WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row is not None else None
+
+
+def update_expense(expense_id, user_id, amount, category, date, description):
+    """Update this user's expense; return True if a row changed, False otherwise.
+
+    The WHERE clause matches on user_id too, so another user's expense is
+    never changed. `created_at` is left as it was.
+    """
+    conn = get_db()
+    try:
+        with conn:
+            cursor = conn.execute(
+                "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? "
+                "WHERE id = ? AND user_id = ?",
+                (amount, category, date, description, expense_id, user_id),
+            )
+            return cursor.rowcount == 1
     finally:
         conn.close()

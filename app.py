@@ -6,6 +6,7 @@ from datetime import date, datetime
 
 from flask import (
     Flask,
+    abort,
     flash,
     redirect,
     render_template,
@@ -18,10 +19,12 @@ from werkzeug.security import check_password_hash
 from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
 from database.queries import (
     get_category_breakdown,
+    get_expense_by_id,
     get_recent_transactions,
     get_summary_stats,
     get_user_by_id,
     insert_expense,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -234,6 +237,42 @@ CATEGORIES = [
 DESCRIPTION_MAX = 200
 
 
+def _expense_form_values(form):
+    """The four expense fields as submitted, stripped, for re-filling the form."""
+    return {
+        field: form.get(field, "").strip()
+        for field in ("amount", "category", "date", "description")
+    }
+
+
+def _validate_expense(values):
+    """Check submitted expense fields. Shared by the add and edit forms.
+
+    Returns (error_message, None) when invalid, or (None, cleaned) where
+    cleaned holds amount (float, 2 dp), category, date (ISO) and
+    description (None when blank).
+    """
+    try:
+        amount = float(values["amount"])
+    except ValueError:
+        return "Please enter the amount as a number, e.g. 250.50.", None
+    # isfinite rejects "inf"; "nan" fails the > 0 test.
+    if not math.isfinite(amount) or not amount > 0:
+        return "Amount must be greater than ₹0.", None
+    if values["category"] not in CATEGORIES:
+        return "Please choose a category from the list.", None
+    if _parse_date(values["date"]) is None:
+        return "Please enter a valid date.", None
+    if len(values["description"]) > DESCRIPTION_MAX:
+        return f"Description must be {DESCRIPTION_MAX} characters or fewer.", None
+    return None, {
+        "amount": round(amount, 2),
+        "category": values["category"],
+        "date": values["date"],
+        "description": values["description"] or None,
+    }
+
+
 @app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
     user_id = session.get("user_id")
@@ -251,39 +290,59 @@ def add_expense():
             date=date.today().isoformat(),
         )
 
-    amount_raw = request.form.get("amount", "").strip()
-    category = request.form.get("category", "").strip()
-    date_raw = request.form.get("date", "").strip()
-    description = request.form.get("description", "").strip()
-
-    def error(message):
+    values = _expense_form_values(request.form)
+    message, cleaned = _validate_expense(values)
+    if message:
         # Re-render the form with what the user typed.
         return render_template(
-            "add_expense.html",
-            categories=CATEGORIES,
-            error=message,
-            amount=amount_raw,
-            category=category,
-            date=date_raw,
-            description=description,
+            "add_expense.html", categories=CATEGORIES, error=message, **values
         )
 
-    try:
-        amount = float(amount_raw)
-    except ValueError:
-        return error("Please enter the amount as a number, e.g. 250.50.")
-    # isfinite rejects "inf"; "nan" fails the > 0 test.
-    if not math.isfinite(amount) or not amount > 0:
-        return error("Amount must be greater than ₹0.")
-    if category not in CATEGORIES:
-        return error("Please choose a category from the list.")
-    if _parse_date(date_raw) is None:
-        return error("Please enter a valid date.")
-    if len(description) > DESCRIPTION_MAX:
-        return error(f"Description must be {DESCRIPTION_MAX} characters or fewer.")
-
-    insert_expense(user_id, round(amount, 2), category, date_raw, description or None)
+    insert_expense(user_id, **cleaned)
     flash("Expense added.", "success")
+    return redirect(url_for("profile"))
+
+
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
+def edit_expense(id):
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    if get_user_by_id(user_id) is None:
+        # The account no longer exists (deleted, or the database was recreated).
+        session.clear()
+        return redirect(url_for("login"))
+
+    # Scoped to this user: someone else's expense looks the same as a missing one.
+    expense = get_expense_by_id(id, user_id)
+    if expense is None:
+        abort(404)
+
+    if request.method == "GET":
+        return render_template(
+            "edit_expense.html",
+            categories=CATEGORIES,
+            expense_id=expense["id"],
+            amount=f"{expense['amount']:.2f}",
+            category=expense["category"],
+            date=expense["date"],
+            description=expense["description"] or "",
+        )
+
+    values = _expense_form_values(request.form)
+    message, cleaned = _validate_expense(values)
+    if message:
+        # Re-render the form with what the user typed, not the stored values.
+        return render_template(
+            "edit_expense.html",
+            categories=CATEGORIES,
+            expense_id=expense["id"],
+            error=message,
+            **values,
+        )
+
+    update_expense(id, user_id, **cleaned)
+    flash("Expense updated.", "success")
     return redirect(url_for("profile"))
 
 
@@ -300,11 +359,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/<int:id>/edit")
-def edit_expense(id):
-    return "Edit expense — coming in Step 8"
-
 
 @app.route("/expenses/<int:id>/delete")
 def delete_expense(id):
