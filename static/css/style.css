@@ -496,6 +496,24 @@ a { color: inherit; text-decoration: none; }
 
 .auth-switch a:hover { text-decoration: underline; }
 
+/* Delete action in the profile transactions table */
+
+.tx-delete-form { display: inline; }
+
+.btn-delete {
+    margin-left: 0.75rem;
+    padding: 0;
+    background: none;
+    border: none;
+    font: inherit;
+    font-weight: 500;
+    color: var(--danger);
+    cursor: pointer;
+}
+
+.btn-delete:hover,
+.btn-delete:focus-visible { text-decoration: underline; }
+
 /* ------------------------------------------------------------------ */
 /* Legal pages                                                         */
 /* ------------------------------------------------------------------ */
