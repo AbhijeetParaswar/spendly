@@ -45,7 +45,7 @@ def test_get_recent_transactions(demo_user_id):
     rows = get_recent_transactions(demo_user_id)
     assert len(rows) == 8
     for row in rows:
-        assert set(row) == {"date", "description", "category", "amount"}
+        assert set(row) == {"id", "date", "description", "category", "amount"}
     dates = [datetime.strptime(r["date"], "%d %b %Y") for r in rows]
     assert dates == sorted(dates, reverse=True)
     assert rows[0]["description"] == "Lunch"
