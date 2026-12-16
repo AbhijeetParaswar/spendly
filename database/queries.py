@@ -1,4 +1,4 @@
-"""Expense query helpers: the profile page reads, and expense insert, lookup and update.
+"""Expense query helpers: the profile page reads, and expense insert, lookup, update and delete.
 
 Every expense query is scoped to a user_id. No Flask imports.
 """
@@ -187,6 +187,24 @@ def update_expense(expense_id, user_id, amount, category, date, description):
                 "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? "
                 "WHERE id = ? AND user_id = ?",
                 (amount, category, date, description, expense_id, user_id),
+            )
+            return cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
+def delete_expense(expense_id, user_id):
+    """Delete this user's expense; return True if a row was deleted, False otherwise.
+
+    The WHERE clause matches on user_id too, so another user's expense is
+    never deleted.
+    """
+    conn = get_db()
+    try:
+        with conn:
+            cursor = conn.execute(
+                "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+                (expense_id, user_id),
             )
             return cursor.rowcount == 1
     finally:
