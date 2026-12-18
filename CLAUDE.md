@@ -22,10 +22,15 @@ No linter or formatter is configured. Tests live in `tests/`. The `app` fixture 
 ## Architecture
 
 - `app.py` holds the app object and every route (no blueprints).
-- Routes under the "Placeholder routes" banner return "coming in Step N" strings. These are course exercises: implement only the step that was asked for. Step specs live in `.claude/specs/`.
-- The data layer is raw `sqlite3` (no ORM, parameterized queries only), and `app.py` holds no SQL. `database/db.py` has the schema, seeding, `get_db()` and the user lookups and inserts for auth; `database/queries.py` has the queries behind the profile page, each filtered by `user_id`, and `insert_expense()`. Tables: `users` and `expenses` in `expense_tracker.db` (gitignored). `app.py` runs `init_db()` and `seed_db()` at import, so importing `app` creates and seeds the real database. `get_db()` returns a new connection that the caller must close; `with conn:` commits but does not close. Demo login: `demo@spendly.com` / `demo123`.
+- Features are built one course step at a time: implement only the step that was asked for. Step specs live in `.claude/specs/` (01–09 are done). `/analytics` is still a "coming soon" page.
+- Expense routes (`/expenses/add`, `/expenses/<id>/edit`, `/expenses/<id>/delete`, POST only) share `_expense_form_values()` and `_validate_expense()` and the `CATEGORIES` list in `app.py`. Edit and delete look the expense up scoped to the signed-in user and return 404 for someone else's, so it looks the same as a missing one.
+- The data layer is raw `sqlite3` (no ORM, parameterized queries only), and `app.py` holds no SQL. `database/db.py` has the schema, seeding, `get_db()` and the user lookups and inserts for auth; `database/queries.py` has the profile queries and the expense insert, lookup, update and delete, each filtered by `user_id`. Tables: `users` and `expenses` in `expense_tracker.db` (gitignored). `app.py` runs `init_db()` and `seed_db()` at import, so importing `app` creates and seeds the real database. `get_db()` returns a new connection that the caller must close; `with conn:` commits but does not close. Demo login: `demo@spendly.com` / `demo123`.
 - Auth uses Flask's signed session, which stores only `user_id` and `user_name`. `app.secret_key` comes from the `SECRET_KEY` environment variable and falls back to a development-only key. `/profile` redirects to `/login` when no one is signed in, or when the session's user no longer exists.
 - `templates/privacy.html` and `terms.html` make promises that features must keep: hashed passwords, deletion of account and expense data on request, no third-party sharing of expense data.
+
+## Deployment
+
+Railway runs `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1` (from `railway.json`); `gunicorn` is in `requirements.txt`. Set `SECRET_KEY` there. `DB_PATH` is fixed to the project folder, which Railway does not persist, so the database is recreated and reseeded on each deploy unless a volume is attached.
 
 ## Frontend conventions
 
